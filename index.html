@@ -1,0 +1,64 @@
+
+from flask import Flask, render_template, request
+from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+import torch
+
+app = Flask(__name__)
+
+# Load AI Model
+MODEL_NAME = "google/flan-t5-small"
+
+@torch.no_grad()
+def generate_summary(text):
+
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
+
+    prompt = "Summarize this text in simple English: " + text
+
+    inputs = tokenizer(
+        prompt,
+        return_tensors="pt",
+        max_length=512,
+        truncation=True
+    )
+
+    outputs = model.generate(
+        **inputs,
+        max_new_tokens=120,
+        num_beams=4
+    )
+
+    return tokenizer.decode(
+        outputs[0],
+        skip_special_tokens=True
+    )
+
+
+@app.route("/", methods=["GET", "POST"])
+def home():
+
+    summary = ""
+    original_text = ""
+
+    if request.method == "POST":
+
+        original_text = request.form.get("text", "").strip()
+
+        if original_text:
+
+            try:
+                summary = generate_summary(original_text)
+
+            except Exception as e:
+                summary = "Error: " + str(e)
+
+    return render_template(
+        "index.html",
+        summary=summary,
+        original_text=original_text
+    )
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
